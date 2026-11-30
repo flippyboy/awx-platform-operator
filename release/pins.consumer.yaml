@@ -14,18 +14,18 @@
 # schema_version: 1
 
 schema_version: 1
-updated: "2026-11-23T22:04:02Z"
+updated: "2026-11-30T21:48:22Z"
 source_repo: awx-platform-images
 # Optional pointers to the images-repo git tags last consumed (per component)
 source_releases:
-  platform-ui: "platform-ui-v2026.11.23"
+  platform-ui: "platform-ui-v2026.11.30"
   jewel-with-ui: "jewel-with-ui-v2026.11.23"
   awx: ""
 
 images:
   awx-operator:
     repository: ghcr.io/flippyboy/awx/awx-platform-operator
-    tag: "2026.11.23-1"
+    tag: "2026.11.30"
     digest: ""
   jewel-with-ui:
     repository: ghcr.io/flippyboy/awx/jewel-with-ui
@@ -33,8 +33,8 @@ images:
     digest: "sha256:b77768792ca51489301222043ceb5567786fcd0f44c91a4de57d137afebf1657"
   platform-ui:
     repository: ghcr.io/flippyboy/awx/platform-ui
-    tag: "2026.11.23"
-    digest: "sha256:287839cc00b628833650d9c1db6c50c15a34effa915f8ec28c31f8e42c495ea9"
+    tag: "2026.11.30"
+    digest: "sha256:863d31f0b1f471925de19e8e0d8e96428e3bb4decb0e1659b2d0d097b8e018de"
   awx:
     # tag is the tracking label. Clusters pull repository@digest, not :devel.
     # A rebuilt ghcr.io/flippyboy/awx/awx image is applied by images-released.
