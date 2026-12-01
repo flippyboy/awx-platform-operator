@@ -1,7 +1,7 @@
 # Deploy operator + Jewel gateway only (Controller separate or later)
 operator:
   image: ghcr.io/flippyboy/awx/awx-platform-operator
-  tag: "2026.12.01-1"
+  tag: "2026.12.01-2"
 
 externalPostgres:
   enabled: true
@@ -17,7 +17,7 @@ AWXGateway:
   name: demo-gateway
   spec:
     image: ghcr.io/flippyboy/awx/jewel-with-ui
-    image_version: "2026.11.30"
+    image_version: "2026.12.01"
     ui_mode: baked
     envoy_enabled: true
     replicas: 1
