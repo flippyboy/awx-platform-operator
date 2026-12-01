@@ -249,6 +249,10 @@ def check_actions(ecosystems: dict[str, list[str]], errors: list[str]) -> None:
             if not match:
                 continue
             ref = match.group(1)
+            # A local reusable workflow is one of the files this loop scans,
+            # so its own action pins are already checked.
+            if re.fullmatch(r"\./\.github/workflows/[\w.-]+\.ya?ml", ref):
+                continue
             if ref.startswith("./") or ref.startswith("docker://"):
                 errors.append(
                     f"{path.relative_to(ROOT).as_posix()} uses an action Dependabot "
