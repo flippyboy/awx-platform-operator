@@ -1,10 +1,22 @@
 # Agent instructions: operator + chart releases
 
-Companion: **awx-platform-images**. That repo opens a pull request when component pins move. You review it from Grok, through GitHub. This repo works the same way.
+Companion: **awx-platform-images**. Its `weekly-release` workflow publishes component images, and each publish dispatches `images-released` here.
 
-GitHub Actions do not start you. Do not add a workflow that installs the Grok CLI or calls the xAI API. A pull request on this repository is the trigger for operator code and Dependabot. You use GitHub (read the diff, comment, open a pull request, push a tag only when asked).
+Two Claude reviewers run inside GitHub Actions (`anthropics/claude-code-action`): the images repo's `weekly-release`, and this repo's `propose-awx-pin` (see "Automated AWX pin" below). Neither one tags, pushes, or merges. The workflows do that. If you are asked to work on this repo interactively, read the diff, comment, open a pull request, and push a tag only when asked.
 
 Component image tags are not chosen from those pull requests. After `awx-platform-images` publishes an image, it dispatches `images-released`. `.github/workflows/consume-image-release.yml` pins that tag and digest and pushes `vYYYY.MM.DD`, which starts `release.yml`. Do not also open a pin pull request for that image. The upstream controller is the exception: `propose-awx-pin` is the pull request that chooses it. Do not open another one by hand.
+
+## Automated AWX pin
+
+`.github/workflows/propose-awx-pin.yml` runs Mondays 08:00 UTC, an hour before the images repo's `weekly-release`, so the next operator release ships the new pin. It proposes the pin, asks Claude for a review, runs `ci.yml` on the pull request, and squash-merges it. An older open AWX pin pull request is closed as superseded.
+
+When you are the Claude reviewer in that workflow:
+
+- Do not edit files, push, comment, or merge. Answer with the structured decision only.
+- Check the diff against "Leave these alone" below: the controller stays `ghcr.io/ansible/awx`, pinned by a `sha256` digest from `devel`, never a semver tag.
+- Summarize the upstream commits in `release/notes/PROPOSED-awx.md` for the pull request: notable features, fixes, security changes, and risks, citing commit subjects.
+- Decide **release** by default. Decide **hold** only if the pin moved onto a stable/semver tag or a non-`devel` ref, the repository is not `ghcr.io/ansible/awx`, the digest is not `sha256:`, or the commits show a change this operator cannot absorb without a matching change here (a removed or renamed setting the roles set, a migration that needs a manual step, a dropped API the gateway uses). Large churn alone is not a reason to hold.
+- A hold opens the pull request with the `release:hold` label and your reason, and leaves it for a person.
 
 ## Versions
 
@@ -30,7 +42,7 @@ Dependabot only sees GitHub Actions, the pip locks in `docs/`, `molecule/`, and 
 Leave these alone:
 
 - `ghcr.io/ansible/awx` stays the controller repository. Do not move it onto a stable semver tag, and do not retarget it to `ghcr.io/flippyboy/awx/awx` unless `images-released` published a built `awx-v*` image.
-- Floating `:devel` is not the pull. `.github/workflows/propose-awx-pin.yml` opens a pull request that records the `devel` commit and the digest of `ghcr.io/ansible/awx:devel`, writes that digest into controller `image_version`, and lists the upstream commits in `release/notes/PROPOSED-awx.md`. Review that pull request. Do not open a second one. Merging it does not tag a release.
+- Floating `:devel` is not the pull. `.github/workflows/propose-awx-pin.yml` records the `devel` commit and the digest of `ghcr.io/ansible/awx:devel`, writes that digest into controller `image_version`, lists the upstream commits in `release/notes/PROPOSED-awx.md`, and merges that pull request after review and CI. Do not open a second one. Merging it does not tag a release.
 - Jewel `latest`. Do not move it onto a stable semver tag.
 - `ghcr.io/flippyboy/awx/*` release tags. They move only when this operator, or the images repo, cuts a release.
 - `kubernetes.core` `3.2.0`.

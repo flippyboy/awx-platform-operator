@@ -1,57 +1,224 @@
 name: propose-awx-pin
 
-# Record the ansible/awx devel commit and the digest of the floating devel tag.
-# The pull request lists upstream commits. Merging it does not tag a release.
+# Fully automated AWX controller pin, every Monday before the images release.
+#
+#   propose   resolve ansible/awx devel and the digest of ghcr.io/ansible/awx:devel
+#             (release/awx_pin.py), commit the pin, let Claude review the
+#             upstream commit list, open the pull request
+#   ci        run ci.yml on the pull request (a pull request opened with
+#             GITHUB_TOKEN does not start workflows on its own)
+#   merge     squash-merge it
+#
+# Merging does not tag a release. The next operator release (normally the
+# images-released handoff an hour later) ships the pin and copies the
+# "## Upstream changes" list from release/notes/PROPOSED-awx.md into its notes.
+#
+# Claude only answers release/hold. If the Claude step fails, the pin merges on
+# CI alone. Secrets: ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.
+
 on:
   schedule:
-    - cron: "0 9 * * 1"
+    - cron: "0 8 * * 1"   # Mondays 08:00 UTC, before awx-platform-images weekly-release (09:00)
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Propose and review only. No pull request, no merge.
+        type: boolean
+        default: false
+
+concurrency:
+  group: propose-awx-pin
+  cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   propose:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      changed: ${{ steps.pin.outputs.changed }}
+      decision: ${{ steps.decide.outputs.decision }}
+      pr: ${{ steps.pr.outputs.number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
       - name: Propose AWX pin
+        id: pin
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           python release/awx_pin.py --root . --github-token "$GITHUB_TOKEN"
-      - name: Create PR if changed
-        uses: peter-evans/create-pull-request@v8
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "### AWX pin unchanged" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Calendar version and pin tests
+        if: steps.pin.outputs.changed == 'true'
+        run: python3 -m unittest discover -s release -p 'test_*.py'
+
+      - name: Commit the pin
+        if: steps.pin.outputs.changed == 'true'
+        id: commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          short="$(sed -n 's/^ *git_commit: *"\{0,1\}\([0-9a-f]\{12\}\).*/\1/p' release/pins.consumer.yaml | head -1)"
+          branch="chore/awx-pin-$(date -u +%Y.%m.%d)-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git add -A
+          git commit -q -m "chore(pins): pin awx devel ${short}" -m "Automated by propose-awx-pin (run ${GITHUB_RUN_ID})."
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "title=chore(pins): pin awx devel ${short}" >> "$GITHUB_OUTPUT"
+
+      # Review only: Claude reads the diff and the upstream commit list, and
+      # answers release or hold. It edits nothing.
+      - name: Claude review
+        id: claude
+        if: steps.pin.outputs.changed == 'true'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
         with:
-          commit-message: "chore(pins): propose awx devel pin"
-          title: "chore(pins): propose AWX development-branch pin"
-          body: |
-            Automated proposal of the **ansible/awx** `devel` pin.
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            You review the automated AWX controller pin for awx-platform-operator,
+            running unattended in GitHub Actions. Follow the "Automated AWX pin"
+            section of release/AGENTS.md.
 
-            The cluster pull is `ghcr.io/ansible/awx@sha256:…`. `devel` is the
-            branch we track and the floating tag whose digest we record. Stable
-            and semver upstream tags are not used.
+            The candidate is the last commit (`git show --stat HEAD`, `git diff HEAD~1`).
+            The upstream commits since the previous pin are in
+            release/notes/PROPOSED-awx.md.
 
-            **Review before merge.** This updates the defaults the next operator
-            release ships. It does not tag a release.
+            Check the diff against the rules, read the commit list, and answer with
+            decision "release" (the default) or "hold" for one of the concrete reasons
+            in release/AGENTS.md. Put a short summary for the pull request in
+            "summary": notable features, fixes, security changes and risks, citing
+            commit subjects. Do not edit any file.
+          claude_args: |
+            --model claude-sonnet-5-5
+            --max-turns 30
+            --allowedTools "Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
+            --json-schema '{"type":"object","properties":{"decision":{"type":"string","enum":["release","hold"]},"reason":{"type":"string"},"summary":{"type":"string"}},"required":["decision","reason","summary"]}'
 
-            - `release/pins.consumer.yaml` — devel commit and image digest
-            - `release/notes/PROPOSED-awx.md` — upstream commits since the current pin
-            - controller `image_version` — the digest, so the installer pulls `image@digest`
+      - name: Decide
+        if: steps.pin.outputs.changed == 'true'
+        id: decide
+        env:
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+          CLAUDE_OUTPUT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          set -euo pipefail
+          # Claude must not change the candidate. Drop anything it left behind.
+          git checkout -q -- .
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
+          try:
+              out = json.loads(os.environ.get("CLAUDE_OUTPUT") or "{}")
+          except json.JSONDecodeError:
+              out = {}
+          decision = out.get("decision")
+          if os.environ.get("CLAUDE_OUTCOME") != "success" or decision not in ("release", "hold"):
+              print("::warning::Claude review unavailable; merging on CI alone.", file=sys.stderr)
+              decision, out = "release", {"reason": "Claude review unavailable", "summary": ""}
+          print(f"decision={decision}")
+          for key in ("summary", "reason"):
+              print(f"{key}<<CLAUDE_EOF\n{(out.get(key) or '').strip()}\nCLAUDE_EOF")
+          PY
 
-            The next operator release copies the upstream commit list into its release notes.
-          branch: chore/awx-pin-proposal
-          add-paths: |
-            release/pins.consumer.yaml
-            release/notes/PROPOSED-awx.md
-            roles/platform/defaults/main.yml
-            charts/awx-platform-operator/values.yaml
-            charts/awx-platform-operator/examples/platform-kind.yaml
-            hack/kind/samples/awx-controller.yaml
-            hack/kind/controller-smoke/controller.yaml
-            playbooks/reconcile-controller-standalone.yml
-            config/samples/awx_v1beta1_awxplatform.yaml
+      - name: Open the pull request
+        if: steps.pin.outputs.changed == 'true' && !inputs.dry_run
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ steps.commit.outputs.branch }}
+          TITLE: ${{ steps.commit.outputs.title }}
+          DECISION: ${{ steps.decide.outputs.decision }}
+          SUMMARY: ${{ steps.decide.outputs.summary }}
+          REASON: ${{ steps.decide.outputs.reason }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git push -q origin "HEAD:refs/heads/${BRANCH}"
+          {
+            echo "Automated pin of **ansible/awx** \`devel\` and the digest of \`ghcr.io/ansible/awx:devel\`."
+            echo "Stable and semver upstream tags are not used. Merging does not tag a release;"
+            echo "the next operator release ships it with the commit list from \`release/notes/PROPOSED-awx.md\`."
+            echo
+            if [[ "$DECISION" == "hold" ]]; then
+              echo "> [!WARNING]"
+              echo "> **Held by Claude:** ${REASON}"
+              echo ">"
+              echo "> Merge by hand to accept the pin, or close this pull request."
+            else
+              echo "CI runs in the workflow run below. On success this pull request is squash-merged."
+            fi
+            echo
+            if [[ -n "$SUMMARY" ]]; then echo "### Claude review"; echo; echo "$SUMMARY"; echo; fi
+            echo "Workflow run: ${RUN_URL}"
+          } > "$RUNNER_TEMP/body.md"
+          url="$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md")"
+          number="${url##*/}"
+          if [[ "$DECISION" == "hold" ]]; then
+            gh label create release:hold --color B60205 --description "Automated change held for a human" --force >/dev/null
+            gh pr edit "$number" --add-label release:hold
+          fi
+          # Older AWX pin pull requests are superseded by this one.
+          gh pr list --state open --json number,headRefName \
+            --jq ".[] | select(.headRefName | startswith(\"chore/awx-pin\")) | select(.number != ${number}) | .number" |
+          while read -r old; do
+            gh pr close "$old" --delete-branch --comment "Superseded by #${number}."
+          done
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Opened $url ($DECISION)"
+
+  ci:
+    needs: propose
+    if: needs.propose.outputs.pr != '' && needs.propose.outputs.decision == 'release'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.propose.outputs.head_sha }}
+
+  merge:
+    needs: [propose, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Squash-merge the pin
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ needs.propose.outputs.pr }}
+          HEAD_SHA: ${{ needs.propose.outputs.head_sha }}
+        run: gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+
+  ci-failed:
+    needs: [propose, ci]
+    if: failure() && needs.propose.outputs.pr != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ needs.propose.outputs.pr }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create release:blocked -R "$GITHUB_REPOSITORY" --color D93F0B --description "Automated change failed CI" --force >/dev/null
+          gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --add-label release:blocked
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "CI failed on this AWX pin, so it was not merged: ${RUN_URL}. Fix and merge it by hand, or close it."

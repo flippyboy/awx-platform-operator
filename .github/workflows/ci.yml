@@ -5,6 +5,14 @@ on:
     branches: [main, devel]
   pull_request:
     branches: [main, devel]
+  # propose-awx-pin runs CI on its pull request this way, because a pull
+  # request opened with GITHUB_TOKEN does not start workflows.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to test
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -14,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || '' }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -48,6 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || '' }}
       - name: Ensure chart CRDs match config/crd/bases
         run: |
           set -euo pipefail
@@ -63,6 +75,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || '' }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -89,6 +103,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || '' }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -103,6 +119,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || '' }}
       - name: Build operator image
         run: docker build --pull -t awx-platform-operator:ci .
       - name: Smoke-test the rebuilt ansible-operator
