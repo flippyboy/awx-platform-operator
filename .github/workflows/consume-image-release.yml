@@ -112,7 +112,30 @@ jobs:
             roles/platform/defaults/main.yml \
             hack/kind/controller-smoke/controller.yaml
           git commit -m "release: v${OP} pin ${COMPONENT} ${IMAGE_VERSION}"
-          git push origin HEAD:main
+
+          # GitHub sometimes rejects a push with a transient server error
+          # (2026-12-01: "unable to rename temporary '*.pack' file", which
+          # left v2026.12.01-2 untagged). Retry, and count a push as done when
+          # the remote ref already points at our object.
+          push_ref() {
+            local src="$1" dst="$2" want attempt
+            want="$(git rev-parse "$src")"
+            for attempt in 1 2 3 4 5; do
+              if git push origin "${src}:${dst}"; then
+                return 0
+              fi
+              if [[ "$(git ls-remote origin "$dst" | cut -f1)" == "$want" ]]; then
+                echo "${dst} already at ${want:0:12}; treating the push as done"
+                return 0
+              fi
+              echo "::warning::push of ${dst} failed (attempt ${attempt}/5); retrying in $((attempt * 10))s"
+              sleep $((attempt * 10))
+            done
+            echo "::error::could not push ${dst} after 5 attempts"
+            return 1
+          }
+
+          push_ref HEAD refs/heads/main
           git tag -a "v${OP}" -m "awx-platform-operator v${OP}"
-          git push origin "v${OP}"
+          push_ref "refs/tags/v${OP}" "refs/tags/v${OP}"
           echo "Pushed v${OP}. release.yml publishes the image and the chart."
