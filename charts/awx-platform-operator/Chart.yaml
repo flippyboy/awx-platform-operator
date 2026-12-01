@@ -6,9 +6,9 @@ description: >-
   (Controller + Jewel gateway + Envoy + AWXPlatform/AWXGateway CRs).
 type: application
 # Chart version for this monorepo fork
-version: 2026.12.01
+version: 2026.12.01-1
 # Operator image tag / app version (local build or published fork)
-appVersion: "2026.12.01"
+appVersion: "2026.12.01-1"
 home: https://github.com/ansible/awx-operator
 keywords:
   - awx
