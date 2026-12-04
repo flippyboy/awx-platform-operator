@@ -17,7 +17,7 @@
 operator:
   # Override fully via operator-controller merge (see templates)
   image: ghcr.io/flippyboy/awx/awx-platform-operator
-  tag: "2026.12.01-2"
+  tag: "2026.12.04"
   imagePullPolicy: IfNotPresent
   imagePullSecrets: []
   # kube-rbac-proxy sidecar
