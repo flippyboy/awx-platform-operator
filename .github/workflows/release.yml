@@ -78,6 +78,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Operator roles read OPERATOR_VERSION (About dialog, operator-version labels).
+          build-args: |
+            OPERATOR_VERSION=${{ steps.ver.outputs.version }}
 
       # Report only. Fixable findings belong in the Dockerfile or
       # hack/image/requirements-security.txt.

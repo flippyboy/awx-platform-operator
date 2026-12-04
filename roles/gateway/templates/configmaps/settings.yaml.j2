@@ -57,3 +57,13 @@ data:
             'LOCATION': '/var/tmp/django_cache',
         },
     }
+{% set __platform_version = platform_version | default(lookup('env', 'OPERATOR_VERSION'), true) %}
+{% if __platform_version %}
+    # About dialog title: "Ansible Automation Platform <version>". Gateway ping
+    # reports get_aap_version(), which is "Unknown" in the devel Jewel image and
+    # keeps only major.minor. Report the awx-platform-operator release instead
+    # (spec.platform_version overrides). The ping view imports the function after
+    # settings load, so replacing it here is enough.
+    import aap_gateway_api.version as _aap_version
+    _aap_version.get_aap_version = lambda: {{ __platform_version | string | tojson }}
+{% endif %}
