@@ -27,6 +27,9 @@ spec:
         checksum/postgres-configuration: "{{ pg_secret.resources[0].data | to_json | hash('sha1') }}"
         checksum/admin-password: "{{ __admin_password | hash('sha1') }}"
         checksum/secret-key: "{{ __secret_key | hash('sha1') }}"
+        # settings.py is a ConfigMap subPath mount, which never updates in a
+        # running pod. Roll Jewel when it changes (e.g. the platform version).
+        checksum/settings: "{{ lookup('template', 'configmaps/settings.yaml.j2') | hash('sha1') }}"
 {% if __redis_url_from_spec is defined %}
         checksum/redis-configuration: "{{ __redis_url_from_spec | hash('sha1') }}"
 {% elif redis_secret_info is defined and (redis_secret_info.resources | default([])) | length > 0 %}

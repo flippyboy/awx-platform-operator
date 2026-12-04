@@ -74,6 +74,11 @@ spec:
                 redis_url:
                   description: External Redis URL (redis://host:6379/0). Skips managed Redis.
                   type: string
+                platform_version:
+                  description: >-
+                    Version shown in the UI About dialog title ("Ansible Automation
+                    Platform <version>"). Defaults to the awx-platform-operator release.
+                  type: string
                 redis_configuration_secret:
                   description: Secret with url or host+port for external Redis
                   type: string
