@@ -5,7 +5,7 @@
 
 operator:
   image: ghcr.io/flippyboy/awx/awx-platform-operator
-  tag: "2026.12.04-1"
+  tag: "2026.12.04-2"
   imagePullPolicy: IfNotPresent
   ansibleDebugLogs: "true"
 
