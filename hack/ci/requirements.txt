@@ -1,5 +1,5 @@
-# Pinned direct dependencies. Dependabot updates the == lines.
-# Constraints live in requirements.in and in .github/dependabot.yml.
+# Full lock file (direct and transitive pins). Dependabot updates the == lines
+# from requirements.in; constraints live there and in .github/dependabot.yml.
 ansible-core==2.18.20
 cffi==2.1.1
 cryptography==51.0.0
