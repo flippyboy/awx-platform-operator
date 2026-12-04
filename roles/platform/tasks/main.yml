@@ -105,14 +105,26 @@
     state: present
     definition: "{{ lookup('template', 'awx.yaml.j2') | from_yaml }}"
 
-- name: Platform status via kubectl subresource
-  shell: |
-    URL="https://{{ __gateway_name }}-envoy.{{ ansible_operator_meta.namespace }}.svc:9080"
-    {% if __ingress_type == 'ingress' and (ingress.hosts | default([]) | length > 0) %}
-    URL="https://{{ (ingress.hosts[0].hostname | default(ingress.hosts[0])) }}"
-    {% endif %}
-    kubectl -n '{{ ansible_operator_meta.namespace }}' patch awxplatform '{{ ansible_operator_meta.name }}' \
-      --type=merge --subresource=status \
-      -p "{\"status\":{\"controllerName\":\"{{ __controller_name }}\",\"gatewayName\":\"{{ __gateway_name }}\",\"URL\":\"$URL\",\"trustEstablished\":{{ __trust_established | lower }},\"conditions\":[{\"type\":\"Scaffold\",\"status\":\"True\",\"reason\":\"ChildrenEnsured\",\"message\":\"Children applied; external Postgres required; trust={{ __trust_established }}\"}]}}"
+# The operator image has no kubectl; write the status subresource directly.
+- name: Platform status
+  operator_sdk.util.k8s_status:
+    api_version: '{{ api_version | default("awx.ansible.com/v1beta1") }}'
+    kind: AWXPlatform
+    name: '{{ ansible_operator_meta.name }}'
+    namespace: '{{ ansible_operator_meta.namespace }}'
+    status:
+      controllerName: '{{ __controller_name }}'
+      gatewayName: '{{ __gateway_name }}'
+      URL: >-
+        {%- if __ingress_type == 'ingress' and (ingress.hosts | default([]) | length > 0) -%}
+        https://{{ ingress.hosts[0].hostname | default(ingress.hosts[0]) }}
+        {%- else -%}
+        https://{{ __gateway_name }}-envoy.{{ ansible_operator_meta.namespace }}.svc:9080
+        {%- endif -%}
+      trustEstablished: '{{ __trust_established | bool }}'
+    conditions:
+      - type: Scaffold
+        status: "True"
+        reason: ChildrenEnsured
+        message: 'Children applied; external Postgres required; trust={{ __trust_established | bool }}'
   ignore_errors: true
-  changed_when: false
