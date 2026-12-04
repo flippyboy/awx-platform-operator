@@ -505,6 +505,12 @@
         kind: Job
         name: '{{ ansible_operator_meta.name }}-register'
         namespace: '{{ ansible_operator_meta.namespace }}'
+        # The API default for Jobs orphans their pods, which then outlive
+        # ttlSecondsAfterFinished. Delete them with the Job.
+        delete_options:
+          propagationPolicy: Background
+        wait: true
+        wait_timeout: 60
       ignore_errors: true
 
     - name: Apply trust register ConfigMap and Job
@@ -571,6 +577,12 @@
             kind: Job
             name: '{{ ansible_operator_meta.name }}-gen-ctrl-secret'
             namespace: '{{ ansible_operator_meta.namespace }}'
+            # The API default for Jobs orphans their pods, which then outlive
+            # ttlSecondsAfterFinished. Delete them with the Job.
+            delete_options:
+              propagationPolicy: Background
+            wait: true
+            wait_timeout: 60
           ignore_errors: true
 
         - name: Apply SA/Role/ConfigMap/Job for secret generation
