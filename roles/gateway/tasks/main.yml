@@ -465,8 +465,38 @@
     definition: "{{ lookup('template', 'ingress/ingress.yaml.j2') | from_yaml }}"
     apply: true
 
-- name: Apply service registration Job (controller API route always registered)
+# Registration is idempotent but not free: recreating the Job on every pass
+# also wakes the operator again (it watches owned Jobs), which looped about
+# every few seconds. Run it only when the rendered ConfigMap/Job changes and
+# record the hash of the last successful run on the script ConfigMap.
+# Remove that annotation to force a new registration (e.g. after a Jewel DB reset).
+- name: Render registration resources
   when: run_register_job | default(true) | bool
+  set_fact:
+    __register_resources: "{{ lookup('template', 'jobs/trust_register.yaml.j2') | from_yaml_all | list }}"
+
+- name: Read last successful registration hash
+  when: run_register_job | default(true) | bool
+  k8s_info:
+    api_version: v1
+    kind: ConfigMap
+    name: '{{ ansible_operator_meta.name }}-trust-script'
+    namespace: '{{ ansible_operator_meta.namespace }}'
+  register: __register_cm
+
+- name: Decide whether registration must run
+  when: run_register_job | default(true) | bool
+  set_fact:
+    __register_hash: "{{ __register_resources | to_json | hash('sha256') }}"
+    __register_done_hash: >-
+      {{ ((((__register_cm.resources | default([]) + [{}]) | first)
+           .get('metadata') or {}).get('annotations') or {})
+         .get('awx.ansible.com/registered-hash', '') }}
+
+- name: Apply service registration Job (controller API route always registered)
+  when:
+    - run_register_job | default(true) | bool
+    - __register_hash != __register_done_hash
   block:
     - name: Remove previous registration Job if present
       k8s:
@@ -482,7 +512,7 @@
         state: present
         definition: "{{ item }}"
         apply: true
-      loop: "{{ lookup('template', 'jobs/trust_register.yaml.j2') | from_yaml_all | list }}"
+      loop: "{{ __register_resources }}"
     - name: Wait for registration Job
       k8s_info:
         api_version: batch/v1
@@ -498,6 +528,23 @@
       retries: 60
       delay: 5
       ignore_errors: true
+
+    # Only a success is recorded, so a failed or timed-out run is retried on
+    # the next pass.
+    - name: Record successful registration hash
+      when: >-
+        reg_job.resources | default([]) | length > 0
+        and (reg_job.resources[0].status.succeeded | default(0) | int) >= 1
+      k8s:
+        state: patched
+        api_version: v1
+        kind: ConfigMap
+        name: '{{ ansible_operator_meta.name }}-trust-script'
+        namespace: '{{ ansible_operator_meta.namespace }}'
+        definition:
+          metadata:
+            annotations:
+              awx.ansible.com/registered-hash: '{{ __register_hash }}'
 
 - name: Generate controller service secret (JWT shared key)
   when:
