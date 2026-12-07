@@ -14,23 +14,23 @@
 # schema_version: 1
 
 schema_version: 1
-updated: "2026-12-07T22:33:08Z"
+updated: "2026-12-07T22:36:43Z"
 source_repo: awx-platform-images
 # Optional pointers to the images-repo git tags last consumed (per component)
 source_releases:
   platform-ui: "platform-ui-v2026.12.07"
-  jewel-with-ui: "jewel-with-ui-v2026.12.01"
+  jewel-with-ui: "jewel-with-ui-v2026.12.07"
   awx: ""
 
 images:
   awx-operator:
     repository: ghcr.io/flippyboy/awx/awx-platform-operator
-    tag: "2026.12.07"
+    tag: "2026.12.07-1"
     digest: ""
   jewel-with-ui:
     repository: ghcr.io/flippyboy/awx/jewel-with-ui
-    tag: "2026.12.01"
-    digest: "sha256:025647140827e9e842fb04d355bcc1a4c5fe811427e4ac689ca6f003d202c555"
+    tag: "2026.12.07"
+    digest: "sha256:6e2eeb2d469eca6cf5b94c7ca85c99ad5a612f714e54de28c04d155b95e01e1d"
   platform-ui:
     repository: ghcr.io/flippyboy/awx/platform-ui
     tag: "2026.12.07"
