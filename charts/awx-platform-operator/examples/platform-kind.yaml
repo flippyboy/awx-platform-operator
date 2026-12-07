@@ -37,7 +37,7 @@ AWXPlatform:
       create: true
       name: demo-controller
       image: ghcr.io/ansible/awx
-      image_version: "sha256:78e3db2d91ad3c2bf73771542b48b8d2282dbaccc7c203141f07343f2c9d0ac9"
+      image_version: "sha256:9a3e921eb4fac041f110d153b34ffc9e35da0a698dae2abf5fd2b687cae3b6e0"
     gateway:
       create: true
       name: demo-gateway
