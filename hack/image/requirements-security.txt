@@ -7,13 +7,13 @@
 
 # GHSA-6q48-6c7w-9gw2: emSign roots with compromised intermediate keys.
 certifi==2026.11.20
-cryptography==50.0.2
+cryptography==51.0.1
 urllib3==2.8.0
 msgpack==1.2.4
 pyasn1==0.6.5
-filelock==4.3.2
-virtualenv==21.15.14
+filelock==4.3.3
+virtualenv==21.16.0
 # virtualenv 21.14 and later need these.
 packaging==26.4
-python-discovery==1.9.8
+python-discovery==1.9.10
 setuptools==84.2.1
