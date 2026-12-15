@@ -14,7 +14,7 @@
 # schema_version: 1
 
 schema_version: 1
-updated: "2026-12-07T22:36:43Z"
+updated: "2026-12-15T04:15:00Z"
 source_repo: awx-platform-images
 # Optional pointers to the images-repo git tags last consumed (per component)
 source_releases:
@@ -40,7 +40,7 @@ images:
     # A rebuilt ghcr.io/flippyboy/awx/awx image is applied by images-released.
     repository: ghcr.io/ansible/awx
     tag: "devel"
-    digest: "sha256:9a3e921eb4fac041f110d153b34ffc9e35da0a698dae2abf5fd2b687cae3b6e0"
+    digest: "sha256:9ddbb491b150e33dafcd3fcd1ba31e7753743c0f9c85e545758cf728c53fda1e"
     git_repository: "https://github.com/ansible/awx.git"
     git_ref: "devel"
-    git_commit: "18e0be1ab2cf026ed06fb39c052074865a7d0e99"
+    git_commit: "789be8f122982ebfe127a665bfc144cddaba72a0"
