@@ -159,7 +159,7 @@ AWXPlatform:
     controller:
       create: true
       image: ghcr.io/ansible/awx
-      image_version: "sha256:9a3e921eb4fac041f110d153b34ffc9e35da0a698dae2abf5fd2b687cae3b6e0"
+      image_version: "sha256:9ddbb491b150e33dafcd3fcd1ba31e7753743c0f9c85e545758cf728c53fda1e"
     gateway:
       create: true
       image: ghcr.io/flippyboy/awx/jewel-with-ui
