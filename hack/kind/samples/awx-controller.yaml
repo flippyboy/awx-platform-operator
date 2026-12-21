@@ -11,7 +11,7 @@ metadata:
 spec:
   # Images (loaded into kind by reconcile script)
   image: ghcr.io/ansible/awx
-  image_version: "sha256:9ddbb491b150e33dafcd3fcd1ba31e7753743c0f9c85e545758cf728c53fda1e"
+  image_version: "sha256:b369509b4e3be4871b018b0e8dcf3c058d1d3f498739d005ee69cfff903fd0cb"
   image_pull_policy: IfNotPresent
   # Prefer light EE tags available for kind; override via reconcile vars
   control_plane_ee_image: quay.io/ansible/awx-ee:latest
