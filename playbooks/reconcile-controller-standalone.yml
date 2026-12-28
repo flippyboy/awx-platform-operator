@@ -17,7 +17,7 @@
     update_status: true
     # Images
     image: ghcr.io/ansible/awx
-    image_version: "sha256:b369509b4e3be4871b018b0e8dcf3c058d1d3f498739d005ee69cfff903fd0cb"
+    image_version: "sha256:5c3ee72acd6e17e7cbd154343b3c404f8b8b1e4d9d97a9a49cdc58609f8124f5"
     image_pull_policy: IfNotPresent
     redis_image: mirror.gcr.io/library/redis
     redis_image_version: "7.4"
