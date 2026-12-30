@@ -26,7 +26,7 @@ kube-rbac-proxy:
 register-python:
   image:
     repository: mirror.gcr.io/library/python
-    tag: 3.13-slim
+    tag: 3.15-slim
   consumers:
     - path: roles/gateway/defaults/main.yml
       match: ref
@@ -60,7 +60,7 @@ scorecard-test:
 cert-manager:
   image:
     repository: quay.io/jetstack/cert-manager-controller
-    tag: v1.21.3
+    tag: v1.22.0
   consumers:
     # The kind install applies the release bundle. The bundle version matches
     # the controller image tag.
